@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { getProfileState } from "../../../lib/profileRepository";
-import { addVisit } from "../../../lib/visitsRepository";
-import { addPayment } from "../../../lib/paymentsRepository";
 import { recalculatePatientVisitSummary } from "../../../lib/patientsRepository";
+import {
+  prepareVisitPaymentBatch,
+  saveVisitPaymentBatch,
+  type PreparedVisitPaymentBatch,
+} from "../../../lib/visitPaymentBatchRepository";
 import { useClinicOptions } from "../../../components/ClinicOptionsProvider";
-import type { Patient, TreatmentItem, Visit, VisitStatus } from "../../../lib/types";
+import type { Patient, Payment, TreatmentItem, Visit, VisitStatus } from "../../../lib/types";
 import styles from "./AddVisitModal.module.css";
 
 type TreatmentRow = { name: string; price: string };
@@ -19,6 +22,12 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function createBatchId(): string {
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `batch-${Date.now()}`;
+}
+
 export default function AddVisitModal({
   patient,
   onClose,
@@ -26,7 +35,12 @@ export default function AddVisitModal({
 }: {
   patient: Patient;
   onClose: () => void;
-  onCreated: (patient: Patient, visit: Visit) => void;
+  onCreated: (
+    patient: Patient,
+    visit: Visit,
+    payments: Payment[],
+    saveWarning?: string,
+  ) => void;
 }) {
   const { options, addVisitType } = useClinicOptions();
   const [activeDoctorName, setActiveDoctorName] = useState<string | null>(null);
@@ -43,6 +57,10 @@ export default function AddVisitModal({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [retryPending, setRetryPending] = useState(false);
+  const pendingBatchRef = useRef<PreparedVisitPaymentBatch | null>(null);
+  const pendingBatchIdRef = useRef<string | null>(null);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     getProfileState().then(({ profiles, activeId }) => {
@@ -53,13 +71,13 @@ export default function AddVisitModal({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !saving) {
+      if (event.key === "Escape" && !saving && !retryPending) {
         onClose();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose, saving]);
+  }, [onClose, retryPending, saving]);
 
   function updateTreatment(index: number, field: keyof TreatmentRow, value: string) {
     setTreatments((current) =>
@@ -90,6 +108,9 @@ export default function AddVisitModal({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitLockRef.current) {
+      return;
+    }
 
     if (!date) {
       setError("Please choose a visit date.");
@@ -144,7 +165,9 @@ export default function AddVisitModal({
       });
     }
 
+    submitLockRef.current = true;
     setSaving(true);
+    let batch: PreparedVisitPaymentBatch;
     try {
       for (const visitType of selectedTypes) {
         if (!options.visitTypes.some((item) => item.toLowerCase() === visitType.toLowerCase())) {
@@ -152,39 +175,63 @@ export default function AddVisitModal({
         }
       }
 
-      const visit = await addVisit({
-        patientId: patient.id,
-        date,
-        type: selectedTypes,
-        status,
-        treatments: parsedTreatments,
-        notes,
-      });
-
-      for (const payment of parsedPayments) {
-        await addPayment({
-          patientId: patient.id,
-          visitId: visit.id,
-          method: payment.method,
-          reference: payment.reference,
-          amount: payment.amount,
-          date: payment.date,
-        });
-      }
-
-      const updatedPatient = await recalculatePatientVisitSummary(patient.id);
-      onCreated({ ...updatedPatient, visits: [...(patient.visits ?? []), visit] }, visit);
+      const batchId = pendingBatchIdRef.current ?? createBatchId();
+      pendingBatchIdRef.current = batchId;
+      batch =
+        pendingBatchRef.current ??
+        (await prepareVisitPaymentBatch(
+          {
+            patientId: patient.id,
+            date,
+            type: selectedTypes,
+            status,
+            treatments: parsedTreatments,
+            notes,
+          },
+          parsedPayments,
+          batchId,
+        ));
+      pendingBatchRef.current = batch;
+      await saveVisitPaymentBatch(batch);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The visit could not be saved.");
+      setError(cause instanceof Error ? cause.message : "The visit and payments could not be saved.");
+      setRetryPending(pendingBatchRef.current !== null);
       setSaving(false);
+      submitLockRef.current = false;
+      return;
     }
+
+    pendingBatchRef.current = null;
+    pendingBatchIdRef.current = null;
+    setRetryPending(false);
+
+    let updatedPatient: Patient = {
+      ...patient,
+      visits: [...(patient.visits ?? []), batch.visit],
+    };
+    let saveWarning: string | undefined;
+    try {
+      updatedPatient = await recalculatePatientVisitSummary(patient.id);
+      updatedPatient.visits = [...(patient.visits ?? []), batch.visit];
+    } catch {
+      saveWarning = "The visit and payments were saved, but the patient summary could not be refreshed.";
+    }
+
+    onCreated(updatedPatient, batch.visit, batch.payments, saveWarning);
+  }
+
+  let submitLabel = "Save Visit";
+  if (saving) {
+    submitLabel = "Saving...";
+  } else if (retryPending) {
+    submitLabel = "Retry Save";
   }
 
   return (
     <div
       className={styles.overlay}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !saving) {
+        if (event.target === event.currentTarget && !saving && !retryPending) {
           onClose();
         }
       }}
@@ -204,7 +251,7 @@ export default function AddVisitModal({
             type="button"
             className={styles.closeButton}
             onClick={onClose}
-            disabled={saving}
+            disabled={saving || retryPending}
             aria-label="Close"
           >
             <X size={18} />
@@ -212,6 +259,7 @@ export default function AddVisitModal({
         </div>
 
         <form className={styles.form} onSubmit={handleSubmit}>
+          <fieldset className={styles.fields} disabled={saving || retryPending}>
           <div className={styles.activeDoctor}>
             Recorded by <strong>{activeDoctorName ?? "the active profile"}</strong>
           </div>
@@ -468,6 +516,7 @@ export default function AddVisitModal({
               onChange={(event) => setNotes(event.target.value)}
             />
           </label>
+          </fieldset>
 
           {error ? (
             <p className={styles.error} role="alert">
@@ -480,12 +529,12 @@ export default function AddVisitModal({
               type="button"
               className={styles.cancelButton}
               onClick={onClose}
-              disabled={saving}
+              disabled={saving || retryPending}
             >
               Cancel
             </button>
             <button type="submit" className={styles.submitButton} disabled={saving}>
-              {saving ? "Saving..." : "Save Visit"}
+              {submitLabel}
             </button>
           </div>
         </form>

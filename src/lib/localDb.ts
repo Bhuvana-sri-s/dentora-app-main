@@ -1,5 +1,7 @@
 "use client";
 
+import type { Payment, Visit } from "./types";
+
 /**
  * Local database abstraction.
  *
@@ -21,6 +23,10 @@ declare global {
         name: string,
         id: string,
         record: T,
+      ) => Promise<boolean>;
+      saveVisitAndPayments: (
+        visit: Visit,
+        payments: Payment[],
       ) => Promise<boolean>;
       deleteRecord: (name: string, id: string) => Promise<boolean>;
       readDocument: <T extends object>(key: string) => Promise<T | null>;
@@ -61,6 +67,38 @@ function writeBrowserDb(data: DbShape) {
     return;
   }
   window.localStorage.setItem(BROWSER_STORAGE_KEY, JSON.stringify(data));
+}
+
+function mergeRecordsById<T extends { id: string }>(
+  records: T[],
+  additions: T[],
+): T[] {
+  const merged = new Map(records.map((record) => [record.id, record]));
+  for (const record of additions) {
+    merged.set(record.id, record);
+  }
+  return [...merged.values()];
+}
+
+/** Persist a visit and its payment batch as one browser write or SQLite transaction. */
+export async function saveVisitAndPayments(
+  visit: Visit,
+  payments: Payment[],
+): Promise<void> {
+  if (isElectron()) {
+    const saved = await window.dentoraDb!.saveVisitAndPayments(visit, payments);
+    if (!saved) {
+      throw new Error("The visit and payments could not be saved.");
+    }
+    return;
+  }
+
+  const db = readBrowserDb();
+  const visits = Array.isArray(db.visits) ? (db.visits as Visit[]) : [];
+  const storedPayments = Array.isArray(db.payments) ? (db.payments as Payment[]) : [];
+  db.visits = mergeRecordsById(visits, [visit]);
+  db.payments = mergeRecordsById(storedPayments, payments);
+  writeBrowserDb(db);
 }
 
 /** Read a single collection (array) from the local database. */

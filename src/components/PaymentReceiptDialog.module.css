@@ -1,0 +1,471 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 20, 24, 0.48);
+}
+
+.dialog {
+  width: min(880px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+}
+
+.header,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.header h2 {
+  font-size: 17px;
+}
+
+.header p {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.iconButton,
+.primaryButton,
+.secondaryButton,
+.retryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.iconButton {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.primaryButton {
+  border: 1px solid var(--primary-button-background);
+  background: var(--primary-button-background);
+  color: var(--primary-button-text);
+}
+
+.primaryButton:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.secondaryButton,
+.retryButton {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.retryButton {
+  flex-shrink: 0;
+  min-height: 30px;
+}
+
+.receipt {
+  max-width: 790px;
+  margin: 20px auto;
+  padding: 32px;
+  border: 1px solid #252525;
+  background: #fff;
+  color: #202020;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.receiptHeader {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 120px;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #242424;
+}
+
+.logo {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  border: 1.5px solid #222;
+  border-radius: 50%;
+}
+
+.logo svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: #222;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.receiptTitle {
+  text-align: center;
+}
+
+.receiptTitle h1 {
+  margin: 0 0 9px;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+}
+
+.receiptTitle p {
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.clinicDetails {
+  text-align: right;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.receiptSection {
+  margin-top: 19px;
+}
+
+.sectionHeading {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #292929;
+  background: #f2ebd8;
+  color: #202020;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.patientGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  border-right: 1px solid #292929;
+  border-bottom: 1px solid #292929;
+  border-left: 1px solid #292929;
+}
+
+.patientGrid > div {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-height: 68px;
+  padding: 11px;
+  border-right: 1px solid #292929;
+}
+
+.patientGrid > div:last-child {
+  border-right: 0;
+}
+
+.patientGrid span {
+  color: #555;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.patientGrid strong {
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.servicesTable,
+.summaryTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.servicesTable th,
+.servicesTable td {
+  padding: 9px 10px;
+  border: 1px solid #292929;
+  text-align: left;
+}
+
+.servicesTable thead th {
+  background: #f2ebd8;
+  font-weight: 700;
+}
+
+.servicesTable th:last-child,
+.servicesTable td:last-child {
+  width: 26%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.paymentDetails {
+  border: 1px solid #292929;
+  border-top: 0;
+}
+
+.paymentDetail {
+  display: grid;
+  grid-template-columns: 155px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 10px;
+  font-size: 12px;
+}
+
+.paymentDetail + .paymentDetail {
+  border-top: 1px solid #aaa;
+}
+
+.paymentDetail strong {
+  font-weight: 700;
+}
+
+.paymentDetail span {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.paymentMethodList {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.summaryWrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 22px;
+}
+
+.summaryTable {
+  width: min(390px, 100%);
+  border: 1px solid #292929;
+}
+
+.summaryTable th,
+.summaryTable td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #b8b8b8;
+}
+
+.summaryTable th {
+  font-weight: 500;
+  text-align: left;
+}
+
+.summaryTable td {
+  width: 35%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.summaryTable tr:last-child th,
+.summaryTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.summaryTotal th,
+.summaryTotal td,
+.balanceRow th,
+.balanceRow td {
+  font-weight: 700;
+}
+
+.receiptFooter {
+  display: grid;
+  gap: 6px;
+  margin-top: 30px;
+  padding-top: 14px;
+  border-top: 1px solid #242424;
+  text-align: center;
+}
+
+.receiptFooter strong {
+  font-size: 15px;
+}
+
+.receiptFooter span {
+  font-size: 11px;
+}
+
+.warning,
+.error {
+  margin: 0 20px 14px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.warning {
+  background: var(--visit-partial-background);
+  color: var(--visit-partial-text);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--visit-pending-background);
+  color: var(--visit-pending-text);
+}
+
+.actions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+
+@media (max-width: 620px) {
+  .overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .dialog {
+    max-height: 94vh;
+    border-radius: 10px 10px 0 0;
+  }
+
+  .receipt {
+    margin: 12px;
+    padding: 18px;
+  }
+
+  .receiptHeader {
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  .logo svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .receiptTitle h1 {
+    font-size: 16px;
+  }
+
+  .clinicDetails {
+    grid-column: 2;
+    text-align: center;
+    font-size: 14px;
+  }
+
+  .patientGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .patientGrid > div {
+    min-height: auto;
+    border-right: 0;
+    border-bottom: 1px solid #aaa;
+  }
+
+  .patientGrid > div:last-child {
+    border-bottom: 0;
+  }
+
+  .paymentDetail {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+
+  .actions {
+    padding: 12px;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  :global(body *) {
+    visibility: hidden !important;
+  }
+
+  .overlay,
+  .dialog,
+  .receipt,
+  .receipt * {
+    visibility: visible !important;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding: 0;
+    background: #fff;
+  }
+
+  .dialog {
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .receipt {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: #202020;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .header,
+  .actions,
+  .warning,
+  .error {
+    display: none !important;
+  }
+
+  .receiptSection,
+  .patientGrid,
+  .servicesTable,
+  .paymentDetails,
+  .summaryWrap,
+  .receiptFooter {
+    break-inside: avoid;
+  }
+}

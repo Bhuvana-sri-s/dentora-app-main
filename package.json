@@ -8,17 +8,21 @@
     "start": "next start",
     "lint": "eslint",
     "test:database": "node --test electron/database.test.cjs",
+    "test:unit": "vitest run",
     "build:web": "next build",
     "desktop": "npm run build:web && electron .",
     "dist": "npm run build:web && electron-builder"
   },
   "dependencies": {
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.38.0",
     "next": "16.3.3",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.12",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -26,7 +30,9 @@
     "electron-builder": "^26.15.3",
     "eslint": "^9",
     "eslint-config-next": "16.3.3",
-    "typescript": "^5"
+    "jsdom": "^26.1.0",
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   },
   "main": "electron/main.cjs",
   "build": {

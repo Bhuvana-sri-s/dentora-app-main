@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -72,6 +73,100 @@ test("stores patients and visits as separate normalized collections", () => {
       mode: "dark",
       overrides: {},
     });
+  } finally {
+    database.close();
+    fs.rmSync(directory, { recursive: true });
+  }
+});
+
+test("saves a visit and multiple payments atomically and preserves existing payments", () => {
+  const directory = temporaryDirectory();
+  const database = createDentoraDatabase({
+    databasePath: path.join(directory, "dentora.db"),
+  });
+  const existingPayment = {
+    id: "existing-payment",
+    patientId: "patient-1",
+    visitId: "older-visit",
+    method: "Cash",
+    amount: 25,
+    date: "2026-08-01",
+  };
+  const visit = {
+    id: "new-visit",
+    patientId: "patient-1",
+    date: "2026-09-02",
+    type: ["Checkup", "Cleaning"],
+    status: "Partial",
+    treatments: [{ name: "Cleaning", price: 1000 }],
+  };
+  const payments = [
+    {
+      id: "payment-one",
+      patientId: "patient-1",
+      visitId: visit.id,
+      method: "Cash",
+      amount: 200,
+      date: "2026-09-02",
+    },
+    {
+      id: "payment-two",
+      patientId: "patient-1",
+      visitId: visit.id,
+      method: "UPI",
+      amount: 300,
+      date: "2026-09-02",
+    },
+  ];
+
+  try {
+    database.replaceCollection("patients", [testPatient()]);
+    database.replaceCollection("payments", [existingPayment]);
+
+    assert.equal(database.saveVisitAndPayments(visit, payments), true);
+    assert.deepEqual(database.readCollection("visits"), [{ ...visit, payments: [] }]);
+    assert.deepEqual(database.readCollection("payments"), [existingPayment, ...payments]);
+
+    database.saveVisitAndPayments(visit, payments);
+    assert.deepEqual(database.readCollection("payments"), [existingPayment, ...payments]);
+  } finally {
+    database.close();
+    fs.rmSync(directory, { recursive: true });
+  }
+});
+
+test("rolls back the visit when a payment in the batch is invalid", () => {
+  const directory = temporaryDirectory();
+  const database = createDentoraDatabase({
+    databasePath: path.join(directory, "dentora.db"),
+  });
+  const existingPayment = {
+    id: "existing-payment",
+    patientId: "patient-1",
+    visitId: "older-visit",
+    method: "Cash",
+    amount: 25,
+    date: "2026-08-01",
+  };
+  const visit = {
+    id: "new-visit",
+    patientId: "patient-1",
+    date: "2026-09-02",
+    type: ["Checkup"],
+    status: "Pending",
+    treatments: [{ name: "Examination", price: 500 }],
+  };
+
+  try {
+    database.replaceCollection("patients", [testPatient()]);
+    database.replaceCollection("payments", [existingPayment]);
+
+    assert.throws(
+      () => database.saveVisitAndPayments(visit, [null]),
+      /Database record must be an object/,
+    );
+    assert.deepEqual(database.readCollection("visits"), []);
+    assert.deepEqual(database.readCollection("payments"), [existingPayment]);
   } finally {
     database.close();
     fs.rmSync(directory, { recursive: true });

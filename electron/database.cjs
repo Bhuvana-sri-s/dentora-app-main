@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require("fs");
 const path = require("path");
 const { DatabaseSync } = require("node:sqlite");
@@ -48,6 +49,31 @@ function createDentoraDatabase({ databasePath, legacyJsonPath }) {
       return withTransaction(database, () => {
         upsertRecord(database, name, id, record);
         markCollectionInitialized(database, name);
+        return true;
+      });
+    },
+
+    saveVisitAndPayments(visit, payments) {
+      assertRecord(visit);
+      assertRecordId(visit.id);
+      if (!Array.isArray(payments)) {
+        throw new Error("Payment batch must be an array.");
+      }
+      return withTransaction(database, () => {
+        writeVisit(database, visit, existingVisitPosition(database, visit.id));
+        const paymentsById = new Map(
+          readCollection(database, "payments").map((payment) => [payment.id, payment]),
+        );
+        for (const payment of payments) {
+          assertRecord(payment);
+          assertRecordId(payment.id);
+          if (payment.visitId !== visit.id || payment.patientId !== visit.patientId) {
+            throw new Error("Payment must belong to the saved visit and patient.");
+          }
+          paymentsById.set(payment.id, payment);
+        }
+        replaceCollection(database, "payments", [...paymentsById.values()]);
+        markCollectionInitialized(database, "visits");
         return true;
       });
     },
@@ -311,7 +337,7 @@ function readVisits(database) {
     id: visit.id,
     patientId: visit.patient_id,
     date: visit.date,
-    type: visit.type,
+    type: readVisitType(visit.type),
     status: visit.status,
     treatments: treatmentsStatement.all(visit.id).map((treatment) => ({
       name: treatment.name,
@@ -495,7 +521,7 @@ function writeVisit(database, visit, position) {
       visit.id,
       visit.patientId,
       requireString(visit.date, "Visit date"),
-      requireString(visit.type, "Visit type"),
+      serializeVisitType(visit.type),
       requireString(visit.status, "Visit status"),
       visit.notes ?? null,
       position,
@@ -535,6 +561,25 @@ function writeVisit(database, visit, position) {
         requireString(payment.date, "Payment date"),
       );
   });
+}
+
+function readVisitType(value) {
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed) && parsed.every((item) => typeof item === "string")) {
+      return parsed;
+    }
+  } catch {
+    // Older records store a plain visit type string.
+  }
+  return value;
+}
+
+function serializeVisitType(value) {
+  if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+    return JSON.stringify(value);
+  }
+  return requireString(value, "Visit type");
 }
 
 function writeDoctor(database, doctor) {

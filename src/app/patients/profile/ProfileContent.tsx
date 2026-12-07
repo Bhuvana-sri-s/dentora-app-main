@@ -16,6 +16,8 @@ import {
 import { getPatientById } from "@/lib/patientsRepository";
 import { getPaymentsForPatient } from "@/lib/paymentsRepository";
 import { formatDate, formatCurrency } from "@/lib/format";
+import PaymentReceiptDialog from "@/components/PaymentReceiptDialog";
+import type { PaymentReceiptData } from "@/lib/paymentReceiptPdf";
 import type { Patient, Payment, Visit, VisitStatus } from "@/lib/types";
 import VisitTypeTags from "@/components/VisitTypeTags";
 import { getUniqueVisitTypes } from "@/lib/visitTypes";
@@ -60,6 +62,10 @@ export default function ProfileContent() {
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [editing, setEditing] = useState(false);
   const [addingVisit, setAddingVisit] = useState(false);
+  const [receipt, setReceipt] = useState<{
+    data: PaymentReceiptData;
+    saveWarning?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!patientId) {
@@ -370,11 +376,37 @@ export default function ProfileContent() {
         <AddVisitModal
           patient={patient}
           onClose={() => setAddingVisit(false)}
-          onCreated={(updatedPatient) => {
+          onCreated={(updatedPatient, visit, savedPayments, saveWarning) => {
             setPatient(updatedPatient);
+            setPayments((current) => {
+              const byId = new Map(current.map((payment) => [payment.id, payment]));
+              for (const payment of savedPayments) {
+                byId.set(payment.id, payment);
+              }
+              return [...byId.values()];
+            });
             setAddingVisit(false);
             setActiveTab("visits");
+            if (savedPayments.length > 0) {
+              setReceipt({
+                data: {
+                  patient: updatedPatient,
+                  visit,
+                  payments: savedPayments,
+                  ...(saveWarning ? {} : { patientBalance: updatedPatient.balance }),
+                },
+                saveWarning,
+              });
+            }
           }}
+        />
+      ) : null}
+
+      {receipt ? (
+        <PaymentReceiptDialog
+          data={receipt.data}
+          saveWarning={receipt.saveWarning}
+          onClose={() => setReceipt(null)}
         />
       ) : null}
     </main>
